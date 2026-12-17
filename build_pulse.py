@@ -13,6 +13,15 @@ import re, os, glob, html, json, argparse, datetime
 DOMAIN = "https://lionpointpartners.com"
 SITE = "Lionpoint Partners"
 LOGO = DOMAIN + "/icon-512.png"  # generated below
+ORG_ID = DOMAIN + "/#organization"   # full Organization node lives on the homepage
+OG_IMAGE = {"@type":"ImageObject","url":DOMAIN+"/og-default.png","width":1200,"height":630}
+NALSC_ETHICS = "https://nalsc.org/code-of-ethics/"
+def org_ref():
+    return {"@type":"Organization","@id":ORG_ID,"name":SITE,"url":DOMAIN+"/",
+            "logo":{"@type":"ImageObject","url":LOGO}}
+# Static hand-built pages listed in sitemap.xml: (path relative to repo, url path, priority)
+STATIC_PAGES = [("about/index.html","/about/","0.6"),("contact/index.html","/contact/","0.6"),
+                ("privacy/index.html","/privacy/","0.3")]
 
 MONTHS = ["January","February","March","April","May","June","July",
           "August","September","October","November","December"]
@@ -174,7 +183,8 @@ NAV = """<header class="nav">
     <a href="/#approach">Approach</a>
     <a href="/#work">Placements</a>
     <a href="/market-pulse/" aria-current="page">Market Pulse</a>
-    <a href="/#contact">Contact</a>
+    <a href="/about/">About</a>
+    <a href="/contact/">Contact</a>
   </nav>
   <div class="nav-cta">
     <a class="btn btn-primary" href="/#contact"><span>Start a conversation</span></a>
@@ -184,10 +194,11 @@ NAV = """<header class="nav">
 FOOT = """<footer class="foot pulse-foot">
   <div class="foot-bottom">
     <span>&copy; %YEAR% Lionpoint Partners LLC</span>
-    <span>Confidentiality &middot; NALSC Code of Ethics &middot; Privacy</span>
+    <span><a href="/about/">About</a> &middot; <a href="/contact/">Contact</a> &middot; <a href="/practices/">Practices</a> &middot; <a href="/markets/">Markets</a> &middot; <a href="/guides/">Guides</a></span>
+    <span><a href="/about/#confidentiality">Confidentiality</a> &middot; <a href="%NALSC%" target="_blank" rel="noopener">NALSC Code of Ethics</a> &middot; <a href="/privacy/">Privacy</a></span>
     <span><a href="/market-pulse/feed.xml">RSS</a> &middot; New York City</span>
   </div>
-</footer>""".replace("%YEAR%", str(datetime.date.today().year))
+</footer>""".replace("%YEAR%", str(datetime.date.today().year)).replace("%NALSC%", NALSC_ETHICS)
 
 def article_html(a):
     canonical = f"{DOMAIN}/market-pulse/{a['slug']}.html"
@@ -211,9 +222,9 @@ def article_html(a):
       "datePublished": iso, "dateModified": iso,
       "url": canonical, "mainEntityOfPage": canonical,
       "inLanguage":"en-US",
-      "author":{"@type":"Organization","name":SITE,"url":DOMAIN},
-      "publisher":{"@type":"Organization","name":SITE,"url":DOMAIN,
-                   "logo":{"@type":"ImageObject","url":LOGO}},
+      "image": OG_IMAGE,
+      "author": org_ref(),
+      "publisher": org_ref(),
       "description": a['desc'],
       "articleSection":"Market Pulse",
       "about":"US legal lateral partner market and BigLaw news"
@@ -298,8 +309,7 @@ def hub_html(arts):
       "@context":"https://schema.org","@type":"Blog",
       "name":"Market Pulse — Lionpoint Partners","url":canonical,
       "description":desc,"inLanguage":"en-US",
-      "publisher":{"@type":"Organization","name":SITE,"url":DOMAIN,
-                   "logo":{"@type":"ImageObject","url":LOGO}},
+      "publisher": org_ref(),
       "blogPost":[{"@type":"BlogPosting","headline":a['title'],
                    "datePublished":a['date'].isoformat(),
                    "url":f"{DOMAIN}/market-pulse/{a['slug']}.html"} for a in arts[:20]]
@@ -343,15 +353,26 @@ def hub_html(arts):
              .replace("%OG%", DOMAIN+"/market-pulse/og-default.png")
              .replace("%GRID%", grid).replace("%LD%", json.dumps(ld)))
 
-def sitemap(arts):
+def sitemap(arts, repo=None):
     today = datetime.date.today().isoformat()
-    urls = [(DOMAIN+"/", today, "1.0"),
-            (DOMAIN+"/market-pulse/", today, "0.9")]
+    lm = None
+    if repo:
+        import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from sitemap_lastmod import Lastmod
+        lm = Lastmod(repo)  # lastmod moves only when the page's HTML changed
+    def mod(path):
+        return lm.get_file(repo, path) if lm else today
+    urls = [(DOMAIN+"/", mod("index.html"), "1.0"),
+            (DOMAIN+"/market-pulse/", mod("market-pulse/index.html"), "0.9")]
+    for path, u, pr in STATIC_PAGES:
+        if not repo or os.path.exists(os.path.join(repo, path)):
+            urls.append((DOMAIN+u, mod(path), pr))
     for a in arts:
         urls.append((f"{DOMAIN}/market-pulse/{a['slug']}.html", a['date'].isoformat(), "0.7"))
     body = "\n".join(
       f'  <url><loc>{u}</loc><lastmod>{m}</lastmod><priority>{p}</priority></url>'
       for u,m,p in urls)
+    if lm: lm.save()
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
             + body + "\n</urlset>\n")
@@ -384,6 +405,7 @@ Allow: /
 Sitemap: {DOMAIN}/sitemap.xml
 Sitemap: {DOMAIN}/sitemap-seo.xml
 Sitemap: {DOMAIN}/sitemap-associates.xml
+Sitemap: {DOMAIN}/sitemap-guides.xml
 """
 
 PULSE_CSS = """/* Market Pulse section - matches Lionpoint design system */
@@ -457,14 +479,14 @@ def patch_homepage(repo, link_nav=False):
     # 2) SEO head block (idempotent)
     if "og:site_name" not in h:
         org = {
-          "@context":"https://schema.org","@type":["Organization","ProfessionalService"],
-          "name":SITE,"url":DOMAIN+"/","logo":LOGO,
+          "@context":"https://schema.org","@type":["Organization","ProfessionalService","EmploymentAgency"],
+          "@id":ORG_ID,"name":SITE,"legalName":"Lionpoint Partners LLC","url":DOMAIN+"/","logo":LOGO,
           "description":"New York based, NALSC member legal search firm representing attorneys on lateral, group, and in-house moves with top-tier US law firms.",
           "areaServed":"US","knowsAbout":["Legal recruiting","Lateral partner moves","BigLaw hiring","Associate placement"],
           "address":{"@type":"PostalAddress","streetAddress":"199 Water Street","addressLocality":"New York","addressRegion":"NY","addressCountry":"US"},
           "email":"aburak@lionpointpartners.com",
-          "memberOf":{"@type":"Organization","name":"National Association of Legal Search Consultants"}
-        }
+          "memberOf":{"@type":"Organization","name":"National Association of Legal Search Consultants","url":"https://nalsc.org/"}
+        }  # NOTE: index.html already carries the expanded Organization node; this only runs on a fresh homepage
         site_ld = {"@context":"https://schema.org","@type":"WebSite","name":SITE,"url":DOMAIN+"/"}
         seo = f"""<link rel="canonical" href="{DOMAIN}/" />
 <meta property="og:type" content="website" />
@@ -506,7 +528,6 @@ def main():
         open(os.path.join(mp, a['slug']+".html"), "w", encoding="utf-8").write(article_html(a))
     open(os.path.join(mp, "index.html"), "w", encoding="utf-8").write(hub_html(arts))
     open(os.path.join(mp, "feed.xml"), "w", encoding="utf-8").write(rss(arts))
-    open(os.path.join(args.repo, "sitemap.xml"), "w", encoding="utf-8").write(sitemap(arts))
     open(os.path.join(args.repo, "robots.txt"), "w", encoding="utf-8").write(ROBOTS)
     open(os.path.join(args.repo, "pulse.css"), "w", encoding="utf-8").write(PULSE_CSS)
     patch_homepage(args.repo, args.link_nav)
@@ -518,6 +539,8 @@ def main():
         _pr.ensure_css(args.repo); print("pulse_related: %d scanned, %d updated" % _pr.apply(args.repo))
     except Exception as e:
         print("pulse_related skipped:", e)
+    # sitemap last, so content-hash lastmod sees the final HTML of every page
+    open(os.path.join(args.repo, "sitemap.xml"), "w", encoding="utf-8").write(sitemap(arts, args.repo))
     print(f"Generated {len(arts)} articles + hub + sitemap + rss + robots + pulse.css")
     print("Latest:", arts[0]['slug'] if arts else "(none)")
 

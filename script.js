@@ -85,8 +85,12 @@
     setTimeout(() => heroTitle && heroTitle.classList.add("in"), 80);
   });
 
-  /* ---------- Stat counters ---------- */
-  const statEls = qsa(".stat-num");
+  /* ---------- Stat counters ----------
+     The HTML holds the final numbers (crawlers, no-JS, reduced motion all see them).
+     With JS and motion allowed, reset to 0 and count up to data-count on scroll. */
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const statEls = reduceMotion ? [] : qsa(".stat-num[data-count]");
+  statEls.forEach((el) => { el.textContent = "0"; });
   const statIO = new IntersectionObserver(
     (entries) => {
       entries.forEach((e) => {

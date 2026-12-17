@@ -81,6 +81,12 @@ def _sentences(text):
         out += [c for c in _CLAUSE.split(sent) if c and c.strip()]
     return out
 
+try:
+    import seo_keep as _sk
+    _KEEP = _sk.load()
+except Exception:
+    _KEEP = None
+
 def pick_links(body_text, exists):
     """Return [(anchor, url)] for an article body. exists(url) -> bool."""
     text = html.unescape(body_text).lower()
@@ -98,10 +104,11 @@ def pick_links(body_text, exists):
         pracs = _hits(s, PRACTICE_KW)
         for cslug, cname in cities:
             for pslug, pname in pracs[:2]:
-                add(f"{pname} legal recruiters in {cname}", f"/practices/{pslug}/{cslug}/")
+                if _KEEP is None or f"{pslug}/{cslug}" in _KEEP["partner"]:
+                    add(f"{pname} partner recruiting in {cname}", f"/practices/{pslug}/{cslug}/")
     # 2) city hubs for cities the article covers
     for cslug, cname in _hits(text, CITY_KW):
-        add(f"Legal recruiters in {cname}", f"/markets/{cslug}/")
+        add(f"{cname} legal recruiters", f"/markets/{cslug}/")
     # 3) practice hubs
     for pslug, pname in _hits(text, PRACTICE_KW):
         add(f"{pname} legal recruiters", f"/practices/{pslug}/")

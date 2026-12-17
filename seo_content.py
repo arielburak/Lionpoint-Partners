@@ -656,5 +656,16 @@ MKT = {
 # Used by the weekly striking-distance tune-up: when a page ranks ~8-25 for a query whose exact
 # phrasing is missing from its title, the title is adjusted here (never in generated HTML, which
 # is rebuilt daily). Keep titles under ~65 characters; change a given page at most once per 4 weeks.
-TITLES = {}
-DESCS = {}
+TITLES = {
+    # 2026-12-17 target map: one page per money query
+    "practices/mergers-acquisitions/index.html": "M&A Recruiters for Law Firm Partners | Lionpoint Partners",
+    "practices/private-equity/index.html": "Private Equity Legal Recruiters for Partners | Lionpoint Partners",
+    "practices/banking-finance/index.html": "Law Firm Finance Recruiters for Partners | Lionpoint Partners",
+    "practices/capital-markets/index.html": "Capital Markets Legal Recruiters | Lionpoint Partners",
+}
+DESCS = {
+    "practices/mergers-acquisitions/index.html": "M&A recruiters for law firm partners and practice groups. Confidential mergers and acquisitions partner moves to AmLaw 200 firms and boutiques. No cost to attorneys.",
+    "practices/private-equity/index.html": "Private equity legal recruiters for partners and groups. Confidential lateral moves to AmLaw 200 firms and boutiques nationwide. No cost to attorneys.",
+    "practices/banking-finance/index.html": "Law firm finance recruiters for banking and finance partners and groups. Confidential lateral search with AmLaw 200 firms and boutiques. No cost to attorneys.",
+    "practices/capital-markets/index.html": "Capital markets legal recruiters for partners and practice groups. Confidential lateral moves to AmLaw 200 firms and boutiques. No cost to attorneys.",
+}
