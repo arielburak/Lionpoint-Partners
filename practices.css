@@ -17,6 +17,7 @@
 .pmx-prose{max-width:780px}
 .pmx-prose h2{font-family:var(--font-display);font-weight:400;font-size:clamp(26px,3vw,40px);line-height:1.08;letter-spacing:-0.02em;margin:48px 0 14px}
 .pmx-prose p,.pmx-prose li{color:var(--ink-dim);font-size:17px;line-height:1.72}
+.pmx-prose h3{font-family:var(--font-display);font-weight:400;font-size:clamp(20px,2.2vw,26px);letter-spacing:-0.01em;margin:28px 0 8px;color:var(--ink)}
 .pmx-prose p{margin:0 0 18px}.pmx-prose ul,.pmx-prose ol{margin:0 0 18px;padding-left:22px}
 .pmx-prose a{color:var(--ink);border-bottom:1px solid var(--line-2);text-decoration:none}.pmx-prose a:hover{color:var(--accent);border-color:var(--accent)}
 .pmx-facts{max-width:var(--maxw);margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
