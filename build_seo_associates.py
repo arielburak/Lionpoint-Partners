@@ -33,7 +33,7 @@ def build_all(repo, rel):
     pl=live([(p[1]+" Associate Recruiting",f"/associates/practices/{p[0]}/") for p in PRACTICES], rel)
     cl=live([("Associate Recruiting in "+c[1],f"/associates/markets/{c[0]}/") for c in CITIES], rel)
     body=(f'<section class="section"><div class="section-head"><span class="eyebrow"><span class="eyebrow-num">00</span> Associates</span>'
-        f'<h2 class="section-title">Associate <em>recruiting.</em></h2><p class="section-lede">We place associates, from junior to senior, at AmLaw 200 firms and leading boutiques where the work, training, and trajectory genuinely fit. Browse by practice or by market.</p></div>'
+        f'<h1 class="section-title">Associate <em>recruiting.</em></h1><p class="section-lede">We place associates, from junior to senior, at AmLaw 200 firms and leading boutiques where the work, training, and trajectory genuinely fit. Browse by practice or by market.</p></div>'
         f'<section style="padding-top:0">{related("By practice",pl)}</section>'
         f'<section style="padding-top:0">{related("By market",cl)}</section></section>')
     pages.append(("associates/index.html", page("Legal Associate Recruiters | Lionpoint Partners",
@@ -117,9 +117,11 @@ def main():
     rel=set(order[:released]); pages=build_all(a.repo, rel); bypath={p:h for p,h in pages}
     for path in order[:released]:
         full=os.path.join(a.repo,path); os.makedirs(os.path.dirname(full),exist_ok=True); open(full,"w",encoding="utf-8").write(_apply_overrides(path, bypath[path]))
-    import datetime as _dt; lm=_dt.date.today().isoformat()
+    import sys; sys.path.insert(0,_here); from sitemap_lastmod import Lastmod
+    lm=Lastmod(a.repo)  # lastmod moves only when a page's HTML changed
     sm='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    sm+="".join(f'  <url><loc>{DOMAIN}/{p.replace("index.html","")}</loc><lastmod>{lm}</lastmod></url>\n' for p in order[:released])+"</urlset>\n"
+    sm+="".join(f'  <url><loc>{DOMAIN}/{p.replace("index.html","")}</loc><lastmod>{lm.get_file(a.repo,p)}</lastmod></url>\n' for p in order[:released])+"</urlset>\n"
+    lm.save()
     open(os.path.join(a.repo,"sitemap-associates.xml"),"w").write(sm)
     json.dump({"released":released,"total":total},open(mf,"w")); print(f"associate pages released {released}/{total}")
 

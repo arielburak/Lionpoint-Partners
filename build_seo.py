@@ -9,6 +9,11 @@ Usage: python3 build_seo.py --repo <dir> [--advance N]
 """
 import os, re, html, json, glob, argparse, datetime
 DOMAIN="https://lionpointpartners.com"; M="aburak@lionpointpartners.com"
+ORG_ID=DOMAIN+"/#organization"
+NALSC_ETHICS="https://nalsc.org/code-of-ethics/"
+# Organization reference for page-level JSON-LD (full node lives on the homepage)
+ORG_REF={"@type":"Organization","@id":ORG_ID,"name":"Lionpoint Partners","url":DOMAIN+"/",
+         "logo":{"@type":"ImageObject","url":DOMAIN+"/icon-512.png"}}
 
 PRACTICES=[
  ("mergers-acquisitions","Mergers & Acquisitions","M&A",["Lateral M&A partners with a portable transactional book","Multi-partner corporate and M&A teams","Practice build-outs for firms entering or scaling M&A","Partners spanning public company, private deals, and joint ventures"],"M&A is the engine of most corporate practices, and firms compete hardest for dealmakers who bring institutional and sponsor relationships.",["m&a","merger","acquisition"]),
@@ -88,16 +93,35 @@ def esc(s): return html.escape(s)
 def nav():
     return ('<header class="nav"><a class="brand" href="/#top"><span class="brand-text">LIONPOINT</span></a>'
             '<nav class="nav-links"><a href="/#practice">Services</a><a href="/practices/">Practices</a>'
-            '<a href="/#work">Placements</a><a href="/market-pulse/">Market Pulse</a><a href="/#contact">Contact</a></nav>'
+            '<a href="/#work">Placements</a><a href="/market-pulse/">Market Pulse</a><a href="/about/">About</a><a href="/contact/">Contact</a></nav>'
             '<div class="nav-cta"><a class="btn btn-primary" href="/#contact"><span>Start a conversation</span></a></div></header>')
+FOOT_LINKS=('<span><a href="/about/">About</a> &middot; <a href="/contact/">Contact</a> &middot; <a href="/practices/">Practices</a> &middot; '
+            '<a href="/markets/">Markets</a> &middot; <a href="/associates/">Associates</a> &middot; <a href="/market-pulse/">Market Pulse</a> &middot; '
+            '<a href="/guides/">Guides</a></span>')
+LEGAL_LINKS=('<span><a href="/about/#confidentiality">Confidentiality</a> &middot; '
+             f'<a href="{NALSC_ETHICS}" target="_blank" rel="noopener">NALSC Code of Ethics</a> &middot; <a href="/privacy/">Privacy</a></span>')
 def foot():
     return ('<footer class="foot pmx-foot"><div class="foot-bottom"><span>&copy; 2026 Lionpoint Partners LLC</span>'
-            '<span><a href="/practices/">Practices</a> &middot; <a href="/market-pulse/">Market Pulse</a></span><span>New York City</span></div></footer>')
+            f'{FOOT_LINKS}{LEGAL_LINKS}<span>New York City</span></div></footer>')
 def ctas(subj):
     return (f'<div class="hero-ctas" style="margin-top:6px"><a class="btn btn-primary lg" href="mailto:{M}?subject={subj}%20Introduction"><span>Confidential introduction</span></a>'
             f'<a class="btn btn-ghost lg" href="mailto:{M}?subject={subj}%20Search%20Inquiry"><span>Retain a search</span></a></div>')
+CARD_LABELS={  # hand-written short headings for card items too long to use whole
+ "Partners spanning public company, private deals, and joint ventures":"Public company, private deal, and JV partners",
+ "Financial services, healthcare, and energy regulatory practitioners":"Financial services, healthcare, and energy regulatory",
+}
+_TRAIL={"and","or","for","the","of","to","in","a","an","with","on","at","by","across","spanning","bridging"}
+def card_label(t, maxlen=60):
+    """Short, complete H3 for a service card (never cut mid-word)."""
+    if t in CARD_LABELS: return CARD_LABELS[t]
+    head=t.split(" with ")[0]
+    if " with " in t and len(head.split())>=2: return head
+    if len(t)<=maxlen: return t
+    words=t[:maxlen+1].split()[:-1] if t[maxlen:maxlen+1]!=" " else t[:maxlen].split()
+    while words and words[-1].lower().strip(",") in _TRAIL: words.pop()
+    return " ".join(words).rstrip(",")
 def services(items):
-    return '<div class="grid services">'+"".join(f'<article class="service"><div class="service-num">&rarr; 0{i+1}</div><h3>{esc(t.split(" with ")[0][:38])}</h3><p>{esc(t)}</p></article>' for i,t in enumerate(items))+'</div>'
+    return '<div class="grid services">'+"".join(f'<article class="service"><div class="service-num">&rarr; 0{i+1}</div><h3>{esc(card_label(t))}</h3>'+('' if card_label(t)==t else f'<p>{esc(t)}</p>')+'</article>' for i,t in enumerate(items))+'</div>'
 def process():
     return ('<div class="process-grid">'
       '<article class="process-step"><div class="process-num">01</div><h3>Confidential Intro</h3><p>We talk. You tell us what you want in your next platform, and what you do not. We listen.</p></article>'
@@ -119,13 +143,15 @@ def cta_section():
       '<h2 class="section-title">A confidential<br/>conversation.</h2><p class="section-lede">Whether you are quietly considering your next move or building a practice, a thirty-minute call costs nothing and usually clarifies a lot.</p></div>'
       f'<div class="cta-right"><a class="cta-box" href="mailto:{M}?subject=Confidential%20Introduction"><span class="cta-kicker">For Attorneys</span><span class="cta-head">Confidential introduction &rarr;</span></a>'
       f'<a class="cta-box" href="mailto:{M}?subject=Retained%20Search%20Inquiry"><span class="cta-kicker">For Law Firms</span><span class="cta-head">Retain a search &rarr;</span></a></div></div></section>')
-def page(title,desc,canonical,crumbs,body):
+def page(title,desc,canonical,crumbs,body,extra_ld=(),cta=True,robots=None,og_type="website"):
     cl={"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":i+1,"name":n,"item":DOMAIN+u} for i,(n,u) in enumerate(crumbs)]}
+    lds="".join(f'<script type="application/ld+json">{json.dumps(x)}</script>' for x in [cl,*extra_ld])
+    rb=f'<meta name="robots" content="{esc(robots)}">' if robots else ''
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-      f'<title>{esc(title)}</title><meta name="description" content="{esc(desc)}"><link rel="canonical" href="{canonical}">{FONTS}'
+      f'<title>{esc(title)}</title><meta name="description" content="{esc(desc)}"><link rel="canonical" href="{canonical}">{rb}{FONTS}'
       '<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/practices.css">'
-      f'<meta property="og:type" content="website"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}"><meta property="og:url" content="{canonical}"><meta property="og:image" content="{DOMAIN}/og-default.png"><meta name="twitter:card" content="summary_large_image">'
-      f'<script type="application/ld+json">{json.dumps(cl)}</script></head><body class="pmx-page">{nav()}<main class="pmx-wrap">{body}{cta_section()}</main>{foot()}</body></html>')
+      f'<meta property="og:type" content="{og_type}"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}"><meta property="og:url" content="{canonical}"><meta property="og:image" content="{DOMAIN}/og-default.png"><meta name="twitter:card" content="summary_large_image">'
+      f'{lds}</head><body class="pmx-page">{nav()}<main class="pmx-wrap">{body}{cta_section() if cta else ""}</main>{foot()}</body></html>')
 
 def _ipath(url): return url.strip("/")+"/index.html"
 def live(links, rel): return [(t,u) for t,u in links if _ipath(u) in rel]
@@ -146,12 +172,12 @@ def build_all(repo, rel):
     pages.append(("practices/index.html", page("Legal Recruiters by Practice Area | Lionpoint Partners",
         "Confidential partner and group recruiting across M&A, private equity, real estate, litigation, finance, IP, and more, for AmLaw 200 firms nationwide.",
         DOMAIN+"/practices/",[("Home","/"),("Practices","/practices/")],
-        f'<section class="section"><div class="section-head"><span class="eyebrow"><span class="eyebrow-num">00</span> Practices</span><h2 class="section-title">Recruiting by <em>practice.</em></h2><p class="section-lede">We run confidential partner and group searches across the practices below, nationwide and in your market. You can also browse <a href="/markets/">recruiting by city</a>.</p></div><section style="padding-top:0">{related("All practices",pl)}</section></section>')))
+        f'<section class="section"><div class="section-head"><span class="eyebrow"><span class="eyebrow-num">00</span> Practices</span><h1 class="section-title">Recruiting by <em>practice.</em></h1><p class="section-lede">We run confidential partner and group searches across the practices below, nationwide and in your market. You can also browse <a href="/markets/">recruiting by city</a>.</p></div><section style="padding-top:0">{related("All practices",pl)}</section></section>')))
     cl=live([("Legal Recruiting in "+c[1],f"/markets/{c[0]}/") for c in CITIES], rel)
     pages.append(("markets/index.html", page("Legal Recruiters by Market | Lionpoint Partners",
         "Confidential partner and group recruiting in New York, DC, Boston, LA, Chicago, San Francisco, Houston, Miami, and more.",
         DOMAIN+"/markets/",[("Home","/"),("Markets","/markets/")],
-        f'<section class="section"><div class="section-head"><span class="eyebrow"><span class="eyebrow-num">00</span> Markets</span><h2 class="section-title">Recruiting by <em>market.</em></h2><p class="section-lede">We work nationally. Explore the markets where we run partner and group searches, or browse <a href="/practices/">recruiting by practice</a>.</p></div><section style="padding-top:0">{related("All markets",cl)}</section></section>')))
+        f'<section class="section"><div class="section-head"><span class="eyebrow"><span class="eyebrow-num">00</span> Markets</span><h1 class="section-title">Recruiting by <em>market.</em></h1><p class="section-lede">We work nationally. Explore the markets where we run partner and group searches, or browse <a href="/practices/">recruiting by practice</a>.</p></div><section style="padding-top:0">{related("All markets",cl)}</section></section>')))
     for slug,name,kw,items,mkt,pkw in PRACTICES:
         rm=recent_section(recent_moves(arts,pkw))
         city_links=live([(f"{name} in {c[1]}",f"/practices/{slug}/{c[0]}/") for c in CITIES], rel)
@@ -229,6 +255,20 @@ CSS='''.pmx-page{background:var(--bg);color:var(--ink)}
 .pmx-foot{border-top:1px solid var(--line);margin-top:40px}
 .pmx-foot .foot-bottom{max-width:var(--maxw);margin:0 auto;padding:28px var(--pad);display:flex;flex-wrap:wrap;gap:14px 28px;justify-content:space-between;font-family:var(--font-mono);font-size:12px;color:var(--ink-mute)}
 .pmx-foot a{color:var(--ink-dim);text-decoration:none}.pmx-foot a:hover{color:var(--accent)}
+.pmx-prose{max-width:780px}
+.pmx-prose h2{font-family:var(--font-display);font-weight:400;font-size:clamp(26px,3vw,40px);line-height:1.08;letter-spacing:-0.02em;margin:48px 0 14px}
+.pmx-prose p,.pmx-prose li{color:var(--ink-dim);font-size:17px;line-height:1.72}
+.pmx-prose p{margin:0 0 18px}.pmx-prose ul,.pmx-prose ol{margin:0 0 18px;padding-left:22px}
+.pmx-prose a{color:var(--ink);border-bottom:1px solid var(--line-2);text-decoration:none}.pmx-prose a:hover{color:var(--accent);border-color:var(--accent)}
+.pmx-facts{max-width:var(--maxw);margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.pmx-fact{padding:20px 22px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg)}
+.pmx-fact dt{font-family:var(--font-mono);font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--ink-mute);margin-bottom:8px}
+.pmx-fact dd{margin:0;font-size:16px;line-height:1.5;color:var(--ink)}
+.pmx-fact dd a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--line-2)}.pmx-fact dd a:hover{color:var(--accent);border-color:var(--accent)}
+.pmx-confirm{display:inline-block;font-family:var(--font-mono);font-size:13px;color:#8a1c1c;background:#fde8e8;border:1px dashed #c0392b;border-radius:6px;padding:6px 10px}
+.pmx-note{font-size:14px;color:var(--ink-mute);max-width:780px}
+.pmx-draft{font-family:var(--font-mono);font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:#8a1c1c;border:1px dashed #c0392b;border-radius:6px;padding:8px 12px;display:block;width:fit-content;margin-bottom:18px}
+.rel-meta{display:block;font-size:13px;color:var(--ink-mute);margin-top:6px}
 '''
 
 def _apply_overrides(path, h):
@@ -265,9 +305,11 @@ def main():
         full=os.path.join(a.repo,path); os.makedirs(os.path.dirname(full),exist_ok=True)
         open(full,"w",encoding="utf-8").write(_apply_overrides(path, bypath[path]))
     open(os.path.join(a.repo,"practices.css"),"w").write(CSS)
-    lm=datetime.date.today().isoformat()
+    from sitemap_lastmod import Lastmod
+    lm=Lastmod(a.repo)  # lastmod moves only when a page's HTML changed
     sm='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    sm+="".join(f'  <url><loc>{DOMAIN}/{path.replace("index.html","")}</loc><lastmod>{lm}</lastmod></url>\n' for path in order[:released])+"</urlset>\n"
+    sm+="".join(f'  <url><loc>{DOMAIN}/{path.replace("index.html","")}</loc><lastmod>{lm.get_file(a.repo,path)}</lastmod></url>\n' for path in order[:released])+"</urlset>\n"
+    lm.save()
     open(os.path.join(a.repo,"sitemap-seo.xml"),"w").write(sm)
     json.dump({"released":released,"total":total},open(mf,"w"))
     print(f"released {released}/{total}")
