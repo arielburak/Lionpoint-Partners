@@ -134,6 +134,7 @@ def parse_script(path, posted_dir=None):
             ("corporate counsel","Corporate Counsel"),("law.com","Law.com"),("alm","ALM")]
     src_block = find_section(secs, "source")
     sources = []
+    saw_bl_link = False
     for line in src_block.splitlines():
         ss = line.strip()
         if re.match(r"^(NOT USED|CARRYOVER|ALSO AVAILABLE|No Law\.com|No Twitter)", ss, re.I):
@@ -141,9 +142,16 @@ def parse_script(path, posted_dir=None):
         if not re.match(r"^\*{0,2}\d+\.", ss) and not ss.startswith("-"):
             continue
         low = ss.lower()
+        if "bloomberglaw.com" in low:
+            saw_bl_link = True
         for key, name in PUBS:
-            if key in low and name not in sources:
+            # "law.com" must not match inside other domains (hklaw.com, bloomberglaw.com)
+            hit = re.search(r"(?<![a-z0-9])law\.com", low) if key == "law.com" else (key in low)
+            if hit and name not in sources:
                 sources.append(name)
+    # a source list that only links bloomberglaw.com is a Bloomberg Law source
+    if not sources and saw_bl_link:
+        sources.append("Bloomberg Law")
     # prefer specific ALM mastheads over generic Law.com / ALM when both present
     if any(p in sources for p in ("The American Lawyer","The National Law Journal","The Recorder","New York Law Journal")):
         sources = [p for p in sources if p not in ("Law.com","ALM")]
